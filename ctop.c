@@ -59,6 +59,13 @@
 #define MAX_OVERLAYS 8192
 #define MAX_NETWORK_INTERFACES 32
 #define MAX_AMD_ENGINES 8
+#define MAX_AMD_PERF_PASSES 64
+/* AMD utilization sources, tried in this order. */
+#define AMD_UTIL_VULKAN 0
+#define AMD_UTIL_ROCM 1
+#define AMD_UTIL_SYSFS 2
+#define AMD_UTIL_FDINFO 3
+#define AMD_UTIL_SOURCES 4
 #define MAX_DISK_DEVICES 128
 #define MAX_CLICK_TARGETS 64
 #define INPUT_BUFFER_SIZE 8192
@@ -200,6 +207,19 @@ typedef struct {
     char pci_bus_id[24];
     char sysfs_path[PATH_MAX];
     bool prefer_gtt;
+    /* VK_KHR_performance_query state.  Only single-pass percentage counters are
+       used, and the profiling lock means holding a device is what keeps other
+       profilers off the GPU while ctop is reading it. */
+    VkDevice device;
+    VkQueue queue;
+    VkCommandPool command_pool;
+    VkCommandBuffer command_buffer;
+    VkQueryPool query_pool;
+    uint32_t counter_index;
+    char counter_name[VK_MAX_DESCRIPTION_SIZE];
+    uint32_t num_passes;
+    bool perf_ready;
+    bool moved[AMD_UTIL_SOURCES];
 } VulkanGpu;
 
 static VkInstance vulkan_instance;
@@ -992,14 +1012,6 @@ static void rocm_enrich_amd_gpu(GpuInfo *gpu) {
             used = true;
         }
     }
-    uint32_t busy_percent = 0;
-    if (rocm_api.dev_busy_percent_get &&
-        rocm_api.dev_busy_percent_get(dv_ind, &busy_percent) == ROCM_STATUS_SUCCESS &&
-        busy_percent <= 100) {
-        gpu->utilization = busy_percent;
-        gpu->utilization_valid = true;
-        used = true;
-    }
     if (used) snprintf(gpu->data_source, sizeof(gpu->data_source), "rocm");
 }
 #endif
@@ -1379,6 +1391,206 @@ static bool vulkan_device_has_extension(VkPhysicalDevice device, const char *nam
     return found;
 }
 
+static const char *const amd_util_source_names[AMD_UTIL_SOURCES] = {
+    "vulkan", "rocm", "sysfs", "fdinfo"
+};
+
+static VulkanGpu *find_vulkan_gpu(const char *pci_bus_id) {
+    if (!pci_bus_id || !pci_bus_id[0]) return NULL;
+    for (int i = 0; i < vulkan_gpu_count; i++)
+        if (strcasecmp(vulkan_gpus[i].pci_bus_id, pci_bus_id) == 0) return &vulkan_gpus[i];
+    return NULL;
+}
+
+/* VK_KHR_performance_query is the only vendor-neutral way to read GPU activity from
+   Vulkan, and it is optional: a driver that does not advertise it leaves the sysfs
+   and fdinfo paths to do the work.  Only a single-pass percentage counter can be
+   used as a utilization number, so a driver that exposes nothing like that is left
+   alone rather than measured with a counter whose unit means something else. */
+/* Not every loader exports these as link-time symbols, so resolve them through the
+   instance once and keep going when a driver simply does not have them. */
+static PFN_vkEnumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR amd_enumerate_counters;
+static PFN_vkGetPhysicalDeviceQueueFamilyPerformanceQueryPassesKHR amd_query_passes;
+static PFN_vkAcquireProfilingLockKHR amd_acquire_profiling_lock;
+static PFN_vkReleaseProfilingLockKHR amd_release_profiling_lock;
+
+static void load_amd_performance_api(void) {
+    if (amd_enumerate_counters) return;
+    amd_enumerate_counters = (PFN_vkEnumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR)
+        (uintptr_t)vkGetInstanceProcAddr(vulkan_instance,
+                                         "vkEnumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR");
+    amd_query_passes = (PFN_vkGetPhysicalDeviceQueueFamilyPerformanceQueryPassesKHR)
+        (uintptr_t)vkGetInstanceProcAddr(vulkan_instance,
+                                         "vkGetPhysicalDeviceQueueFamilyPerformanceQueryPassesKHR");
+    amd_acquire_profiling_lock = (PFN_vkAcquireProfilingLockKHR)
+        (uintptr_t)vkGetInstanceProcAddr(vulkan_instance, "vkAcquireProfilingLockKHR");
+    amd_release_profiling_lock = (PFN_vkReleaseProfilingLockKHR)
+        (uintptr_t)vkGetInstanceProcAddr(vulkan_instance, "vkReleaseProfilingLockKHR");
+}
+
+static void setup_amd_performance_counters(VulkanGpu *gpu) {
+    if (!vulkan_device_has_extension(gpu->physical_device, VK_KHR_PERFORMANCE_QUERY_EXTENSION_NAME)) return;
+    load_amd_performance_api();
+    if (!amd_enumerate_counters || !amd_query_passes) {
+        debug_log("vulkan: %s advertised but its entry points are unavailable",
+                  VK_KHR_PERFORMANCE_QUERY_EXTENSION_NAME);
+        return;
+    }
+    uint32_t families = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties(gpu->physical_device, &families, NULL);
+    if (!families) return;
+    VkQueueFamilyProperties *properties = calloc(families, sizeof(*properties));
+    if (!properties) return;
+    vkGetPhysicalDeviceQueueFamilyProperties(gpu->physical_device, &families, properties);
+
+    for (uint32_t f = 0; f < families; f++) {
+        uint32_t count = 0;
+        if (amd_enumerate_counters(gpu->physical_device, f, &count, NULL, NULL) != VK_SUCCESS || !count)
+            continue;
+        VkPerformanceCounterKHR *counters = calloc(count, sizeof(*counters));
+        VkPerformanceCounterDescriptionKHR *descriptions = calloc(count, sizeof(*descriptions));
+        if (!counters || !descriptions) {
+            free(counters);
+            free(descriptions);
+            continue;
+        }
+        if (amd_enumerate_counters(gpu->physical_device, f, &count, counters, descriptions) != VK_SUCCESS) {
+            free(counters);
+            free(descriptions);
+            continue;
+        }
+        uint32_t index = UINT32_MAX;
+        for (uint32_t c = 0; c < count; c++) {
+            if (counters[c].unit == VK_PERFORMANCE_COUNTER_UNIT_PERCENTAGE_KHR) {
+                snprintf(gpu->counter_name, sizeof(gpu->counter_name), "%s", descriptions[c].name);
+                index = c;
+                break;
+            }
+        }
+        free(counters);
+        free(descriptions);
+        if (index == UINT32_MAX) continue;
+        gpu->counter_index = index;
+
+        const char *extensions[] = {VK_KHR_PERFORMANCE_QUERY_EXTENSION_NAME};
+        float priority = 1.0f;
+        VkDeviceQueueCreateInfo queue_info = {0};
+        queue_info.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+        queue_info.queueFamilyIndex = f;
+        queue_info.queueCount = 1;
+        queue_info.pQueuePriorities = &priority;
+        VkDeviceCreateInfo device_info = {0};
+        device_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+        device_info.queueCreateInfoCount = 1;
+        device_info.pQueueCreateInfos = &queue_info;
+        device_info.enabledExtensionCount = 1;
+        device_info.ppEnabledExtensionNames = extensions;
+        if (vkCreateDevice(gpu->physical_device, &device_info, NULL, &gpu->device) != VK_SUCCESS) break;
+        vkGetDeviceQueue(gpu->device, f, 0, &gpu->queue);
+
+        VkQueryPoolPerformanceCreateInfoKHR perf = {0};
+        perf.sType = VK_STRUCTURE_TYPE_QUERY_POOL_PERFORMANCE_CREATE_INFO_KHR;
+        perf.queueFamilyIndex = f;
+        perf.counterIndexCount = 1;
+        perf.pCounterIndices = &gpu->counter_index;
+        uint32_t passes = 0;
+        amd_query_passes(gpu->physical_device, &perf, &passes);
+        if (passes != 1) {
+            debug_log("vulkan: counter %s needs %u passes, not using it", gpu->counter_name, passes);
+            vkDestroyDevice(gpu->device, NULL);
+            gpu->device = VK_NULL_HANDLE;
+            break;
+        }
+        gpu->num_passes = passes;
+        VkQueryPoolCreateInfo pool_info = {0};
+        pool_info.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+        pool_info.pNext = &perf;
+        pool_info.queryType = VK_QUERY_TYPE_PERFORMANCE_QUERY_KHR;
+        pool_info.queryCount = 1;
+        if (vkCreateQueryPool(gpu->device, &pool_info, NULL, &gpu->query_pool) != VK_SUCCESS) break;
+        VkCommandPoolCreateInfo command_pool_info = {0};
+        command_pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+        command_pool_info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+        command_pool_info.queueFamilyIndex = f;
+        if (vkCreateCommandPool(gpu->device, &command_pool_info, NULL, &gpu->command_pool) != VK_SUCCESS) break;
+        VkCommandBufferAllocateInfo allocate = {0};
+        allocate.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+        allocate.commandPool = gpu->command_pool;
+        allocate.commandBufferCount = 1;
+        if (vkAllocateCommandBuffers(gpu->device, &allocate, &gpu->command_buffer) != VK_SUCCESS) break;
+
+        gpu->perf_ready = true;
+        debug_log("vulkan: counter %s on queue family %u will feed gpu utilization",
+                  gpu->counter_name, f);
+        break;
+    }
+    free(properties);
+}
+
+static bool read_amd_utilization_vulkan(VulkanGpu *gpu, double *value) {
+    if (!gpu->perf_ready) return false;
+    bool locked = false;
+    if (amd_acquire_profiling_lock) {
+        VkAcquireProfilingLockInfoKHR lock_info = {0};
+        lock_info.sType = VK_STRUCTURE_TYPE_ACQUIRE_PROFILING_LOCK_INFO_KHR;
+        locked = amd_acquire_profiling_lock(gpu->device, &lock_info) == VK_SUCCESS;
+    }
+
+    bool ok = false;
+    VkCommandBufferBeginInfo begin = {0};
+    begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    if (vkBeginCommandBuffer(gpu->command_buffer, &begin) == VK_SUCCESS) {
+        vkCmdResetQueryPool(gpu->command_buffer, gpu->query_pool, 0, gpu->num_passes);
+        for (uint32_t pass = 0; pass < gpu->num_passes; pass++) {
+            vkCmdBeginQuery(gpu->command_buffer, gpu->query_pool, pass, 0);
+            vkCmdEndQuery(gpu->command_buffer, gpu->query_pool, pass);
+        }
+        ok = vkEndCommandBuffer(gpu->command_buffer) == VK_SUCCESS;
+    }
+    uint64_t results[MAX_AMD_PERF_PASSES];
+    if (ok && gpu->num_passes <= MAX_AMD_PERF_PASSES) {
+        VkSubmitInfo submit = {0};
+        submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+        submit.commandBufferCount = 1;
+        submit.pCommandBuffers = &gpu->command_buffer;
+        ok = vkQueueSubmit(gpu->queue, 1, &submit, VK_NULL_HANDLE) == VK_SUCCESS &&
+             vkQueueWaitIdle(gpu->queue) == VK_SUCCESS &&
+             vkGetQueryPoolResults(gpu->device, gpu->query_pool, 0, gpu->num_passes,
+                                   sizeof(results), results, sizeof(uint64_t),
+                                   VK_QUERY_RESULT_64_BIT) == VK_SUCCESS;
+    } else {
+        ok = false;
+    }
+    if (locked) amd_release_profiling_lock(gpu->device);
+    if (!ok) return false;
+
+    double total = 0.0;
+    for (uint32_t pass = 0; pass < gpu->num_passes; pass++) total += (double)results[pass];
+    *value = total;
+    return true;
+}
+
+static bool read_amd_utilization_rocm(const GpuInfo *gpu, double *value) {
+    uint32_t dv_ind = rocm_match_device_index(gpu);
+    if (dv_ind == UINT32_MAX || !rocm_api.dev_busy_percent_get) return false;
+    uint32_t busy_percent = 0;
+    if (rocm_api.dev_busy_percent_get(dv_ind, &busy_percent) != ROCM_STATUS_SUCCESS ||
+        busy_percent > 100)
+        return false;
+    *value = (double)busy_percent;
+    return true;
+}
+
+static bool read_amd_utilization_sysfs(const GpuInfo *gpu, double *value) {
+    if (!gpu->sysfs_path[0]) return false;
+    char path[PATH_MAX + 64];
+    unsigned long long busy = 0;
+    snprintf(path, sizeof(path), "%s/gpu_busy_percent", gpu->sysfs_path);
+    if (!read_unsigned_file(path, &busy) || busy > 100) return false;
+    *value = (double)busy;
+    return true;
+}
+
 static bool initialize_vulkan_backend(char *error, size_t error_size) {
     VkApplicationInfo application = {0};
     application.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
@@ -1473,6 +1685,7 @@ static bool initialize_vulkan_backend(char *error, size_t error_size) {
                   matched ? gpu->sysfs_path : "(no DRM match)",
                   gpu->device_id == 0x13fe ? ", GTT preferred" : "");
         gpu->prefer_gtt = gpu->device_id == 0x13fe;
+        setup_amd_performance_counters(gpu);
         vulkan_gpu_count++;
     }
     if (!vulkan_gpu_count)
@@ -1523,29 +1736,6 @@ static void read_amd_hwmon(GpuInfo *gpu) {
     closedir(directory);
 }
 
-/* One line per device when its sysfs utilization source changes state: a missing
-   or unreadable gpu_busy_percent is what pushes APUs onto the fdinfo path. */
-static void report_amd_busy_source(const char *path, bool ok) {
-    static struct {
-        char path[PATH_MAX + 64];
-        bool ok;
-    } reported[8];
-    static size_t reported_count;
-
-    for (size_t i = 0; i < reported_count; i++) {
-        if (strcmp(reported[i].path, path) != 0) continue;
-        if (reported[i].ok == ok) return;
-        reported[i].ok = ok;
-        debug_log("amd sysfs: %s now %s", path, ok ? "readable" : "unreadable");
-        return;
-    }
-    if (reported_count >= ARRAY_LEN(reported)) return;
-    snprintf(reported[reported_count].path, sizeof(reported[0].path), "%s", path);
-    reported[reported_count].ok = ok;
-    reported_count++;
-    debug_log("amd sysfs: %s %s", path, ok ? "readable" : "unreadable");
-}
-
 static void read_amd_gpu_metrics(GpuInfo *gpu) {
     if (!gpu->sysfs_path[0]) return;
     char path[PATH_MAX + 64];
@@ -1573,14 +1763,6 @@ static void read_amd_gpu_metrics(GpuInfo *gpu) {
         gpu->memory_valid = true;
     }
 
-    unsigned long long busy = 0;
-    snprintf(path, sizeof(path), "%s/gpu_busy_percent", gpu->sysfs_path);
-    bool busy_ok = read_unsigned_file(path, &busy) && busy <= 100;
-    if (busy_ok) {
-        gpu->utilization = (double)busy;
-        gpu->utilization_valid = true;
-    }
-    report_amd_busy_source(path, busy_ok);
     read_amd_hwmon(gpu);
 }
 
@@ -1670,6 +1852,22 @@ static DrmProcessPrevious *find_drm_process_previous(pid_t pid, const char *pci_
     return previous;
 }
 
+/* The busiest client's own busiest engine is the device-level number to show;
+   summing clients or engines would double-count work that ran at the same time. */
+static bool read_amd_utilization_fdinfo(const GpuInfo *gpu, double *value) {
+    double best = 0.0;
+    bool found = false;
+    for (size_t i = 0; i < gpu->process_count; i++) {
+        if (!gpu->processes[i].sm_valid) continue;
+        if (!found || gpu->processes[i].sm > best) {
+            best = gpu->processes[i].sm;
+            found = true;
+        }
+    }
+    *value = best;
+    return found;
+}
+
 static void collect_amd_processes(GpuInfo *gpus, int gpu_count) {
     DIR *proc_directory = opendir("/proc");
     if (!proc_directory) return;
@@ -1732,8 +1930,6 @@ static void collect_amd_processes(GpuInfo *gpus, int gpu_count) {
     for (int i = 0; i < gpu_count; i++) {
         GpuInfo *gpu = &gpus[i];
         if (!gpu->is_amd) continue;
-        double engine_utilization[MAX_AMD_ENGINES] = {0};
-        bool engine_utilization_valid[MAX_AMD_ENGINES] = {0};
         for (size_t j = 0; j < gpu->process_count; j++) {
             ProcessInfo *process = &gpu->processes[j];
             if (process->drm_memory_gtt_valid && gpu->prefer_gtt &&
@@ -1770,42 +1966,51 @@ static void collect_amd_processes(GpuInfo *gpus, int gpu_count) {
                         process->sm = utilization;
                         process->sm_valid = true;
                     }
-                    if (amd_engine_names[e][0]) {
-                        engine_utilization[e] += utilization;
-                        engine_utilization_valid[e] = true;
-                    }
                 }
                 previous->engine_ns[e] = process->drm_engine_ns[e];
             }
             previous->timestamp = now;
             previous->generation = drm_sample_generation;
         }
-        /* Same rule one level up: the busiest engine is the number to show. */
-        double process_utilization = 0.0;
-        bool process_utilization_valid = false;
-        for (int e = 0; e < MAX_AMD_ENGINES; e++) {
-            if (!engine_utilization_valid[e]) continue;
-            double utilization = engine_utilization[e];
-            clamp_percent(&utilization);
-            if (!process_utilization_valid || utilization > process_utilization) {
-                process_utilization = utilization;
-                process_utilization_valid = true;
+        double value[AMD_UTIL_SOURCES] = {0};
+        bool valid[AMD_UTIL_SOURCES] = {0};
+        VulkanGpu *device = find_vulkan_gpu(gpu->pci_bus_id);
+        if (device)
+            valid[AMD_UTIL_VULKAN] = read_amd_utilization_vulkan(device, &value[AMD_UTIL_VULKAN]);
+        valid[AMD_UTIL_ROCM] = read_amd_utilization_rocm(gpu, &value[AMD_UTIL_ROCM]);
+        valid[AMD_UTIL_SYSFS] = read_amd_utilization_sysfs(gpu, &value[AMD_UTIL_SYSFS]);
+        valid[AMD_UTIL_FDINFO] = read_amd_utilization_fdinfo(gpu, &value[AMD_UTIL_FDINFO]);
+        for (int s = 0; s < AMD_UTIL_SOURCES; s++)
+            if (device && valid[s] && value[s] > 0.0) device->moved[s] = true;
+        /* A source that has only ever answered zero gets passed over for one that
+           has actually moved, whatever their nominal order says. */
+        int chosen = -1;
+        for (int pass = 0; pass < 2 && chosen < 0; pass++) {
+            for (int s = 0; s < AMD_UTIL_SOURCES; s++) {
+                if (!valid[s]) continue;
+                if ((pass == 0) != (!device || device->moved[s])) continue;
+                chosen = s;
+                break;
             }
         }
-        if (process_utilization_valid) {
-            clamp_percent(&process_utilization);
-            /* A source that only ever reports zero (ROCm busy percent on an APU, no
-               gpu_busy_percent) must not lock out a counter that actually moves. */
-            if (!gpu->utilization_valid || (gpu->utilization <= 0.0 && process_utilization > 0.0)) {
-                gpu->utilization = process_utilization;
-                gpu->utilization_valid = true;
-                snprintf(gpu->data_source, sizeof(gpu->data_source), "fdinfo");
-            }
+        if (chosen >= 0) {
+            clamp_percent(&value[chosen]);
+            gpu->utilization = value[chosen];
+            gpu->utilization_valid = true;
+            snprintf(gpu->data_source, sizeof(gpu->data_source), "%s", amd_util_source_names[chosen]);
+        } else {
+            gpu->utilization_valid = false;
+            snprintf(gpu->data_source, sizeof(gpu->data_source), "none");
         }
-        debug_log("amd fdinfo gpu[%d] %s: clients=%d unmatched=%d dropped=%d denied=%d "
-                  "util_valid=%d util=%.1f source=%s",
-                  gpu->index, gpu->name, clients, unmatched, dropped, fdinfo_denied,
-                  gpu->utilization_valid, gpu->utilization, gpu->data_source);
+        debug_log("amd fdinfo gpu[%d] %s: clients=%d unmatched=%d dropped=%d denied=%d",
+                  gpu->index, gpu->name, clients, unmatched, dropped, fdinfo_denied);
+        char shown[AMD_UTIL_SOURCES][8];
+        for (int s = 0; s < AMD_UTIL_SOURCES; s++)
+            snprintf(shown[s], sizeof(shown[s]), valid[s] ? "%.1f" : "-", value[s]);
+        debug_log("amd utilization gpu[%d] %s: vulkan=%s rocm=%s sysfs=%s fdinfo=%s -> %s",
+                  gpu->index, gpu->name, shown[AMD_UTIL_VULKAN], shown[AMD_UTIL_ROCM],
+                  shown[AMD_UTIL_SYSFS], shown[AMD_UTIL_FDINFO],
+                  chosen >= 0 ? amd_util_source_names[chosen] : "none");
     }
 
     size_t kept = 0;
@@ -1840,6 +2045,13 @@ static void shutdown_gpu_backends(void) {
     shutdown_nvml_backend();
 #endif
 #if defined(CTOP_ENABLE_VULKAN)
+    for (int i = 0; i < vulkan_gpu_count; i++) {
+        VulkanGpu *gpu = &vulkan_gpus[i];
+        if (!gpu->device) continue;
+        if (gpu->query_pool) vkDestroyQueryPool(gpu->device, gpu->query_pool, NULL);
+        if (gpu->command_pool) vkDestroyCommandPool(gpu->device, gpu->command_pool, NULL);
+        vkDestroyDevice(gpu->device, NULL);
+    }
     shutdown_rocm_backend();
     if (vulkan_instance) vkDestroyInstance(vulkan_instance, NULL);
     vulkan_instance = VK_NULL_HANDLE;
