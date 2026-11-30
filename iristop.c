@@ -1,9 +1,9 @@
 #define _GNU_SOURCE
 
-#if defined(CTOP_ENABLE_NVML)
+#if defined(IRISTOP_ENABLE_NVML)
 #include <nvml.h>
 #endif
-#if defined(CTOP_ENABLE_VULKAN)
+#if defined(IRISTOP_ENABLE_VULKAN)
 #include <vulkan/vulkan.h>
 #endif
 
@@ -41,7 +41,7 @@
 
 #include "web_assets.h"
 
-#define CTOP_VERSION "0.5.1"
+#define IRISTOP_VERSION "0.6.0"
 #define GRAPH_ROWS 5
 #define CPU_GRID_STEP 5
 #define MAX_CPU_CORES 512
@@ -150,7 +150,7 @@ typedef struct {
     int index;
     int source_id;
     char source_prefix[4];
-#if defined(CTOP_ENABLE_NVML)
+#if defined(IRISTOP_ENABLE_NVML)
     nvmlDevice_t handle;
 #endif
     bool is_amd;
@@ -174,7 +174,7 @@ typedef struct {
     size_t process_count;
 } GpuInfo;
 
-#if defined(CTOP_ENABLE_NVML)
+#if defined(IRISTOP_ENABLE_NVML)
 typedef struct {
     void *library;
     nvmlReturn_t (*init_v2)(void);
@@ -199,7 +199,7 @@ static NvmlApi nvml_api;
 static bool nvml_initialized;
 #endif
 
-#if defined(CTOP_ENABLE_VULKAN)
+#if defined(IRISTOP_ENABLE_VULKAN)
 typedef struct {
     VkPhysicalDevice physical_device;
     uint32_t device_id;
@@ -209,7 +209,7 @@ typedef struct {
     bool prefer_gtt;
     /* VK_KHR_performance_query state.  Only single-pass percentage counters are
        used, and the profiling lock means holding a device is what keeps other
-       profilers off the GPU while ctop is reading it. */
+       profilers off the GPU while iristop is reading it. */
     VkDevice device;
     VkQueue queue;
     VkCommandPool command_pool;
@@ -303,7 +303,7 @@ typedef struct {
     bool valid;
 } CpuCoreTicks;
 
-#if defined(CTOP_ENABLE_VULKAN)
+#if defined(IRISTOP_ENABLE_VULKAN)
 typedef struct {
     pid_t pid;
     char pci_bus_id[24];
@@ -445,7 +445,7 @@ static size_t cpu_previous_count = 0;
 static CpuPrevious cpu_current[MAX_CPU_PROCESSES];
 static size_t cpu_current_count = 0;
 static CpuCoreTicks cpu_core_previous[MAX_CPU_CORES];
-#if defined(CTOP_ENABLE_VULKAN)
+#if defined(IRISTOP_ENABLE_VULKAN)
 static DrmProcessPrevious drm_process_previous[MAX_GPU_PROCESSES * MAX_GPUS];
 static size_t drm_process_previous_count;
 static unsigned long long drm_sample_generation;
@@ -626,7 +626,7 @@ static void clamp_percent(double *value) {
 /* ------------------------------------------------------------------------- */
 /* CUDA/NVML information                                                     */
 
-#if defined(CTOP_ENABLE_NVML)
+#if defined(IRISTOP_ENABLE_NVML)
 static void detect_cuda_library(char *library, size_t library_size,
                                 char *runtime, size_t runtime_size) {
     const char *candidates[] = {
@@ -843,7 +843,7 @@ static void collect_process_sm(GpuInfo *gpu) {
 }
 #endif
 
-#if defined(CTOP_ENABLE_VULKAN)
+#if defined(IRISTOP_ENABLE_VULKAN)
 /* ------------------------------------------------------------------------- */
 /* ROCm (AMD SMI) backend — optional runtime data source for AMD telemetry   */
 /*                                                                           */
@@ -1118,7 +1118,7 @@ static void read_proc_command(pid_t pid, char *command, size_t size) {
     if (!command[0]) snprintf(command, size, "?");
 }
 
-static bool is_ctop_command(const char *command) {
+static bool is_iristop_command(const char *command) {
     if (!command) return false;
     while (isspace((unsigned char)*command)) command++;
     const char *end = command;
@@ -1126,7 +1126,7 @@ static bool is_ctop_command(const char *command) {
     const char *base = command;
     for (const char *p = command; p < end; p++)
         if (*p == '/') base = p + 1;
-    return (size_t)(end - base) == 4 && strncasecmp(base, "ctop", 4) == 0;
+    return (size_t)(end - base) == 7 && strncasecmp(base, "iristop", 7) == 0;
 }
 
 static CpuPrevious *find_previous(pid_t pid) {
@@ -1267,7 +1267,7 @@ static bool read_system_info(SystemInfo *system) {
     return true;
 }
 
-#if defined(CTOP_ENABLE_VULKAN)
+#if defined(IRISTOP_ENABLE_VULKAN)
 typedef struct {
     char pci_bus_id[24];
     char sysfs_path[PATH_MAX];
@@ -1594,9 +1594,9 @@ static bool read_amd_utilization_sysfs(const GpuInfo *gpu, double *value) {
 static bool initialize_vulkan_backend(char *error, size_t error_size) {
     VkApplicationInfo application = {0};
     application.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-    application.pApplicationName = "ctop";
+    application.pApplicationName = "iristop";
     application.applicationVersion = VK_MAKE_VERSION(0, 3, 2);
-    application.pEngineName = "ctop";
+    application.pEngineName = "iristop";
     application.engineVersion = VK_MAKE_VERSION(0, 3, 2);
     application.apiVersion = VK_API_VERSION_1_1;
     VkInstanceCreateInfo create_info = {0};
@@ -2041,10 +2041,10 @@ static void append_vulkan_gpus(GpuInfo *gpus, int *gpu_count) {
 #endif
 
 static void shutdown_gpu_backends(void) {
-#if defined(CTOP_ENABLE_NVML)
+#if defined(IRISTOP_ENABLE_NVML)
     shutdown_nvml_backend();
 #endif
-#if defined(CTOP_ENABLE_VULKAN)
+#if defined(IRISTOP_ENABLE_VULKAN)
     for (int i = 0; i < vulkan_gpu_count; i++) {
         VulkanGpu *gpu = &vulkan_gpus[i];
         if (!gpu->device) continue;
@@ -2072,7 +2072,7 @@ static NetworkPrevious *find_network_previous(const char *name) {
 
 static bool ignored_network_interface(const char *name) {
     if (strcmp(name, "lo") == 0) return true;
-    const char *include_virtual = getenv("CTOP_INCLUDE_VIRTUAL_NET");
+    const char *include_virtual = getenv("IRISTOP_INCLUDE_VIRTUAL_NET");
     if (include_virtual && strcmp(include_virtual, "1") == 0) return false;
 
     /* sysfs identifies virtual interfaces independently of vendor naming. */
@@ -2281,7 +2281,7 @@ static bool read_disk_capacity_from_mounts(DiskInfo *disk) {
 static bool read_disk_info(DiskInfo *disk) {
     memset(disk, 0, sizeof(*disk));
 
-    const char *configured = getenv("CTOP_DISK_PATH");
+    const char *configured = getenv("IRISTOP_DISK_PATH");
     if (configured && configured[0] && read_disk_capacity(disk, configured)) {
         /* Explicit path takes precedence over automatic mount discovery. */
     } else {
@@ -3554,12 +3554,12 @@ static void draw_header(Screen *screen, const char *driver, const char *cuda_lib
     format_cuda_api(cuda_api, sizeof(cuda_api), cuda_driver);
     if (strcmp(cuda_runtime, "N/A") != 0)
         snprintf(title, sizeof(title),
-                 "ctop %s  |  Driver %s  |  CUDA lib %s (runtime %s)  |  Driver API %s",
-                 CTOP_VERSION, driver, cuda_library, cuda_runtime, cuda_api);
+                 "iristop %s  |  Driver %s  |  CUDA lib %s (runtime %s)  |  Driver API %s",
+                 IRISTOP_VERSION, driver, cuda_library, cuda_runtime, cuda_api);
     else
         snprintf(title, sizeof(title),
-                 "ctop %s  |  Driver %s  |  CUDA lib %s  |  Driver API %s",
-                 CTOP_VERSION, driver, cuda_library, cuda_api);
+                 "iristop %s  |  Driver %s  |  CUDA lib %s  |  Driver API %s",
+                 IRISTOP_VERSION, driver, cuda_library, cuda_api);
     snprintf(right, sizeof(right), "%s  (Press h for help or q to quit)", time_text);
     int right_length = (int)strlen(right);
     int title_length = (int)strlen(title);
@@ -3905,7 +3905,7 @@ static void restore_terminal(void) {
         if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 && size.ws_row) {
             if (rows < 1 || rows > (int)size.ws_row) rows = size.ws_row;
         }
-        /* Put the shell prompt immediately below the last ctop content row.
+        /* Put the shell prompt immediately below the last iristop content row.
            The CRLF may scroll once only when that row is the terminal bottom. */
         printf("\033[?1000l\033[?1006l\033[%d;1H\033[0m\r\n\033[?25h", rows);
     }
@@ -3929,7 +3929,7 @@ static bool enter_terminal(void) {
     if (alternate_screen)
         printf("\033[?1049h\033[?25l\033[?1000h\033[?1006h\033[2J\033[H");
     else {
-        /* Use the current screen so the final ctop frame remains visible on exit. */
+        /* Use the current screen so the final iristop frame remains visible on exit. */
         printf("\033[2J\033[H\033[?25l\033[?1000h\033[?1006h");
     }
     fflush(stdout);
@@ -4415,12 +4415,12 @@ static int collect_snapshot(GpuInfo *gpus, int *gpu_count, SystemInfo *system,
                             unsigned long long *total_ticks) {
     memset(gpus, 0, sizeof(*gpus) * MAX_GPUS);
     *gpu_count = 0;
-#if defined(CTOP_ENABLE_NVML)
+#if defined(IRISTOP_ENABLE_NVML)
     if (nvml_initialized) {
         unsigned int count = 0;
         nvmlReturn_t result = nvml_api.device_get_count_v2(&count);
         if (result != NVML_SUCCESS) {
-#if !defined(CTOP_ENABLE_VULKAN)
+#if !defined(IRISTOP_ENABLE_VULKAN)
             return -1;
 #else
             debug_log("NVML device enumeration failed: %s", nvml_api.error_string(result));
@@ -4464,7 +4464,7 @@ static int collect_snapshot(GpuInfo *gpus, int *gpu_count, SystemInfo *system,
         }
     }
 #endif
-#if defined(CTOP_ENABLE_VULKAN)
+#if defined(IRISTOP_ENABLE_VULKAN)
     append_vulkan_gpus(gpus, gpu_count);
     collect_amd_processes(gpus, *gpu_count);
 #endif
@@ -4481,7 +4481,7 @@ static int collect_snapshot(GpuInfo *gpus, int *gpu_count, SystemInfo *system,
         while (j < gpus[i].process_count) {
             fill_process_info(&gpus[i].processes[j], *total_ticks, system->ram_total,
                               uptime, ticks_per_second);
-            if (is_ctop_command(gpus[i].processes[j].command)) {
+            if (is_iristop_command(gpus[i].processes[j].command)) {
                 memmove(&gpus[i].processes[j], &gpus[i].processes[j + 1],
                         (gpus[i].process_count - j - 1) * sizeof(gpus[i].processes[0]));
                 gpus[i].process_count--;
@@ -5143,7 +5143,7 @@ static bool remote_parse_metrics(RemoteMonitor *monitor, const char *json) {
             if (slot < 0 || gpus[slot].process_count >= MAX_GPU_PROCESSES) continue;
             char command[512] = "";
             json_get_string(process_json, "command", command, sizeof(command));
-            if (is_ctop_command(command)) continue;
+            if (is_iristop_command(command)) continue;
             ProcessInfo *process = &gpus[slot].processes[gpus[slot].process_count++];
             process->pid = (pid_t)raw_pid;
             json_get_string(process_json, "user", process->user, sizeof(process->user));
@@ -5433,7 +5433,7 @@ static char *web_metrics_json(const GpuInfo *gpus, int gpu_count,
         strftime(timestamp, sizeof(timestamp), "%Y-%m-%d %H:%M:%S", &local_time);
 
     fputs("{\"version\":", stream);
-    json_string(stream, CTOP_VERSION);
+    json_string(stream, IRISTOP_VERSION);
     fputs(",\"timestamp\":", stream);
     json_string(stream, timestamp);
     fprintf(stream, ",\"sample_interval\":%.3f", sample_interval_seconds);
@@ -5716,9 +5716,9 @@ static bool web_header_value(const char *request, const char *name, char *out, s
 static bool web_cookie_token(const char *request, char *out, size_t out_size) {
     char cookie[1024];
     if (!web_header_value(request, "Cookie", cookie, sizeof(cookie))) return false;
-    const char *marker = strstr(cookie, "ctop_token=");
+    const char *marker = strstr(cookie, "iristop_token=");
     if (!marker) return false;
-    marker += strlen("ctop_token=");
+    marker += strlen("iristop_token=");
     size_t length = 0;
     while (marker[length] && marker[length] != ';' && marker[length] != ' ' && length + 1 < out_size) {
         out[length] = marker[length];
@@ -5753,7 +5753,7 @@ static bool web_request_authorized(const char *request, const char *query) {
 static const char web_login_form_head[] =
     "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-    "<title>ctop - sign in</title>"
+    "<title>iristop - sign in</title>"
     "<link rel=\"icon\" type=\"image/svg+xml\" href=\"/favicon.svg\">"
     "<style>"
     "body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101319;color:#ecf0f6;"
@@ -5768,7 +5768,7 @@ static const char web_login_form_head[] =
     "color:#0b1913;font-weight:700;cursor:pointer}"
     ".error{margin:12px 0 0;color:#ff747c;font-size:12px}</style></head>"
     "<body><form class=\"card\" method=\"get\" action=\"/login\">"
-    "<h1>ctop</h1><p class=\"sub\">Access token required</p>"
+    "<h1>iristop</h1><p class=\"sub\">Access token required</p>"
     "<label for=\"token\">TOKEN</label>"
     "<input id=\"token\" name=\"token\" type=\"password\" autocomplete=\"current-password\" autofocus>";
 
@@ -5864,7 +5864,7 @@ static void web_serve_client(int fd, const GpuInfo *gpus, int gpu_count,
                 web_token_equal(candidate)) {
                 char extra[384];
                 snprintf(extra, sizeof(extra),
-                         "Location: /\r\nSet-Cookie: ctop_token=%s; Path=/; HttpOnly; SameSite=Lax;"
+                         "Location: /\r\nSet-Cookie: iristop_token=%s; Path=/; HttpOnly; SameSite=Lax;"
                          " Max-Age=604800\r\n", web_token);
                 web_send_response_extra(fd, 302, "Found", "text/plain; charset=utf-8", "", 0, extra);
             } else {
@@ -5877,7 +5877,7 @@ static void web_serve_client(int fd, const GpuInfo *gpus, int gpu_count,
                 static const char body[] = "{\"error\":\"unauthorized\"}\n";
                 web_send_response_extra(fd, 401, "Unauthorized", "application/json; charset=utf-8",
                                         body, sizeof(body) - 1,
-                                        "WWW-Authenticate: Bearer realm=\"ctop\"\r\n"
+                                        "WWW-Authenticate: Bearer realm=\"iristop\"\r\n"
                                         "Access-Control-Allow-Origin: *\r\n");
             } else {
                 web_send_login_page(fd, false);
@@ -5994,20 +5994,20 @@ static void web_serve_client(int fd, const GpuInfo *gpus, int gpu_count,
     }
     if (strcmp(path, "/") == 0 || strcmp(path, "/index.html") == 0) {
         web_send_response(fd, 200, "OK", "text/html; charset=utf-8",
-                          CTOP_WEB_INDEX, CTOP_WEB_INDEX_SIZE);
+                          IRISTOP_WEB_INDEX, IRISTOP_WEB_INDEX_SIZE);
     } else if (strcmp(path, "/style.css") == 0) {
         web_send_response(fd, 200, "OK", "text/css; charset=utf-8",
-                          CTOP_WEB_CSS, CTOP_WEB_CSS_SIZE);
+                          IRISTOP_WEB_CSS, IRISTOP_WEB_CSS_SIZE);
     } else if (strcmp(path, "/app.js") == 0) {
         web_send_response(fd, 200, "OK", "text/javascript; charset=utf-8",
-                          CTOP_WEB_JS, CTOP_WEB_JS_SIZE);
+                          IRISTOP_WEB_JS, IRISTOP_WEB_JS_SIZE);
     } else if (strcmp(path, "/html2canvas.min.js") == 0) {
         web_send_response(fd, 200, "OK", "text/javascript; charset=utf-8",
-                          CTOP_WEB_HTML2CANVAS, CTOP_WEB_HTML2CANVAS_SIZE);
+                          IRISTOP_WEB_HTML2CANVAS, IRISTOP_WEB_HTML2CANVAS_SIZE);
     } else if (strcmp(path, "/favicon.svg") == 0 || strcmp(path, "/favicon.ico") == 0) {
         /* Browsers request /favicon.ico unprompted; the same vector icon answers both. */
         web_send_response(fd, 200, "OK", "image/svg+xml",
-                          CTOP_WEB_FAVICON, CTOP_WEB_FAVICON_SIZE);
+                          IRISTOP_WEB_FAVICON, IRISTOP_WEB_FAVICON_SIZE);
     } else {
         static const char body[] = "Not found\n";
         web_send_response(fd, 404, "Not Found", "text/plain; charset=utf-8",
@@ -6063,10 +6063,10 @@ static int web_only_run(int listener, double interval, GpuInfo *gpus, int *gpu_c
     signal(SIGINT, signal_stop);
     signal(SIGTERM, signal_stop);
     if (local_only)
-        printf("ctop web monitor: http://127.0.0.1:%d/%s (Ctrl-C to stop)\n", port,
+        printf("iristop web monitor: http://127.0.0.1:%d/%s (Ctrl-C to stop)\n", port,
                web_token ? " [token protected]" : "");
     else
-        printf("ctop web monitor listening on 0.0.0.0:%d%s (Ctrl-C to stop)\n", port,
+        printf("iristop web monitor listening on 0.0.0.0:%d%s (Ctrl-C to stop)\n", port,
                web_token ? " [token protected]" : "");
     fflush(stdout);
     double next_sample = 0.0;
@@ -6137,7 +6137,7 @@ static void usage(const char *program) {
     printf("  --no-tui               run web monitor only (requires --port)\n");
     printf("  --localhost            restrict web access to 127.0.0.1 (requires --port)\n");
     printf("  -t, --token TOKEN      require an access token for the web monitor and API\n");
-    printf("                         (requires --port; CTOP_TOKEN is also accepted)\n");
+    printf("                         (requires --port; IRISTOP_TOKEN is also accepted)\n");
     printf("  --monitor ADDRESS      add a shared remote HTTP monitor (repeatable)\n");
     printf("  --no-color             disable ANSI colors\n");
     printf("  --debug-log FILE       append snapshot/render diagnostics to FILE\n");
@@ -6155,7 +6155,7 @@ int main(int argc, char **argv) {
     const char *debug_log_path = NULL;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--version") == 0 || strcmp(argv[i], "-v") == 0) {
-            printf("ctop %s\n", CTOP_VERSION);
+            printf("iristop %s\n", IRISTOP_VERSION);
             return 0;
         } else if (strcmp(argv[i], "--no-color") == 0) {
             color_enabled = false;
@@ -6207,7 +6207,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "--localhost requires -p/--port\n");
         return 2;
     }
-    const char *environment_token = getenv("CTOP_TOKEN");
+    const char *environment_token = getenv("IRISTOP_TOKEN");
     web_token = token_argument ? token_argument
             : (environment_token && environment_token[0] ? environment_token : NULL);
     if (web_token) {
@@ -6233,22 +6233,22 @@ int main(int argc, char **argv) {
             close_debug_log();
             return 1;
         }
-        debug_log("started pid=%ld version=%s interval=%.3f", (long)getpid(), CTOP_VERSION, interval);
+        debug_log("started pid=%ld version=%s interval=%.3f", (long)getpid(), IRISTOP_VERSION, interval);
     }
     if (!no_tui && (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO))) {
         debug_log("startup failed: stdin/stdout is not a TTY");
-        fprintf(stderr, "ctop requires an interactive terminal\n");
+        fprintf(stderr, "iristop requires an interactive terminal\n");
         return 2;
     }
 
     char driver[96] = "N/A";
     char cuda_library[64] = "N/A", cuda_runtime[64] = "N/A";
     int cuda_driver = 0;
-#if defined(CTOP_ENABLE_NVML)
+#if defined(IRISTOP_ENABLE_NVML)
     char nvml_error[256] = "";
     if (!initialize_nvml_backend(nvml_error, sizeof(nvml_error))) {
         debug_log("%s", nvml_error);
-#if !defined(CTOP_ENABLE_VULKAN)
+#if !defined(IRISTOP_ENABLE_VULKAN)
         fprintf(stderr, "GPU monitoring unavailable: %s\n", nvml_error);
 #endif
     } else {
@@ -6260,11 +6260,11 @@ int main(int argc, char **argv) {
         detect_cuda_library(cuda_library, sizeof(cuda_library), cuda_runtime, sizeof(cuda_runtime));
     }
 #endif
-#if defined(CTOP_ENABLE_VULKAN)
+#if defined(IRISTOP_ENABLE_VULKAN)
     char vulkan_error[256] = "";
     bool vulkan_failed = !initialize_vulkan_backend(vulkan_error, sizeof(vulkan_error));
     if (vulkan_failed) debug_log("%s", vulkan_error);
-#if defined(CTOP_ENABLE_NVML)
+#if defined(IRISTOP_ENABLE_NVML)
     /* On an AMD-only machine NVML failing is expected; only warn when the Vulkan
        backend found nothing either. */
     if (vulkan_failed && nvml_error[0]) fprintf(stderr, "GPU monitoring unavailable: %s\n", nvml_error);
@@ -6472,7 +6472,7 @@ int main(int argc, char **argv) {
         screen_clear(&screen);
         if (screen.rows < 13 || screen.cols < 76) {
             exit_prompt_row = screen.rows;
-            screen_putf(&screen, 0, 0, screen.cols, "ctop %s - terminal too small (need at least 76x13)", CTOP_VERSION);
+            screen_putf(&screen, 0, 0, screen.cols, "iristop %s - terminal too small (need at least 76x13)", IRISTOP_VERSION);
             screen_putf(&screen, 2, 0, screen.cols, "Current terminal: %dx%d. Resize the terminal or press q.", screen.cols, screen.rows);
         } else if (error[0]) {
             exit_prompt_row = screen.rows;

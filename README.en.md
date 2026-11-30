@@ -1,12 +1,12 @@
-# ctop
+# iristop
 
 A lightweight terminal dashboard for AMD/NVIDIA GPUs, system memory, processes, network, and disk I/O.
 
-`ctop` is a single C11 program with no curses dependency. NVIDIA data comes from NVML; AMD devices are enumerated with Vulkan and monitored through Linux `amdgpu` interfaces. When the ROCm runtime (AMD SMI) is installed, AMD metrics prefer it over sysfs, unless it only ever reports zero while another source sees actual activity.
+`iristop` is a single C11 program with no curses dependency. NVIDIA data comes from NVML; AMD devices are enumerated with Vulkan and monitored through Linux `amdgpu` interfaces. When the ROCm runtime (AMD SMI) is installed, AMD metrics prefer it over sysfs, unless it only ever reports zero while another source sees actual activity.
 
-![ctop terminal UI](docs/images/ctop-v0.5.0.png)
+![iristop terminal UI](docs/images/iristop-v0.5.0.png)
 
-![ctop web dashboard](docs/images/ctop_web.png)
+![iristop web dashboard](docs/images/iristop_web.png)
 
 ## Features
 
@@ -32,15 +32,15 @@ A lightweight terminal dashboard for AMD/NVIDIA GPUs, system memory, processes, 
 - Vulkan backend: Vulkan headers and the loader development library
 - Standard glibc, `libdl`, and `libm` libraries
 
-Network monitoring excludes loopback, virtual interfaces (including bridges, tap and veth), and interfaces whose links are down, according to Linux sysfs. Interfaces with unknown status or speed remain visible. Set `CTOP_INCLUDE_VIRTUAL_NET=1` to include virtual interfaces. This also affects network totals, graphs and the web API. Containers may require the option if no physical interfaces are visible.
+Network monitoring excludes loopback, virtual interfaces (including bridges, tap and veth), and interfaces whose links are down, according to Linux sysfs. Interfaces with unknown status or speed remain visible. Set `IRISTOP_INCLUDE_VIRTUAL_NET=1` to include virtual interfaces. This also affects network totals, graphs and the web API. Containers may require the option if no physical interfaces are visible.
 
 The default `auto` build selects NVIDIA, Vulkan, or both backends based on installed development files, and builds without GPU support if none are available. Select a backend explicitly with `--backend none|nvidia|vulkan|both`. CPU, memory, disk and network monitoring remains available when GPUs are absent or initialization fails. Set `NVML_INCLUDE_DIR`/`CUDA_ROOT` or `VULKAN_INCLUDE_DIR` to specify header locations; `VULKAN_LIBRARY_DIR` can specify the Vulkan loader library directory.
 
 Check dependencies without compiling:
 
 ```bash
-./build-ctop.sh --check
-./build-ctop.sh --check --backend both
+./build-iristop.sh --check
+./build-iristop.sh --check --backend both
 ```
 
 ### Runtime
@@ -76,52 +76,52 @@ find /usr/local -name nvml.h 2>/dev/null
 
 ## Install
 
-This command downloads a fresh archive of the latest source on GitHub `main`, builds it, and installs the executable. It updates `/usr/bin/ctop` if present, otherwise installs to `/usr/local/bin/ctop`. It requests elevated permission if needed and falls back to `/usr/local/bin` if `/usr` is read-only.
+This command downloads a fresh archive of the latest source on GitHub `main`, builds it, and installs the executable. It updates `/usr/bin/iristop` if present, otherwise installs to `/usr/local/bin/iristop`. It requests elevated permission if needed and falls back to `/usr/local/bin` if `/usr` is read-only.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ironiris/ctop/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ironiris/iristop/main/install.sh | sh
 ```
 
-To install to `/usr/bin/ctop`, pass `--prefix /usr`:
+To install to `/usr/bin/iristop`, pass `--prefix /usr`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ironiris/ctop/main/install.sh | sh -s -- --prefix /usr
+curl -fsSL https://raw.githubusercontent.com/ironiris/iristop/main/install.sh | sh -s -- --prefix /usr
 ```
 
-If a service uses a separate executable such as `~/ctop/ctop`, specify its directory:
+If a service uses a separate executable such as `~/iristop/iristop`, specify its directory:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ironiris/ctop/main/install.sh | sh -s -- --bindir "$HOME/ctop"
+curl -fsSL https://raw.githubusercontent.com/ironiris/iristop/main/install.sh | sh -s -- --bindir "$HOME/iristop"
 ```
 
-If missing, the installer uses the detected OS package manager to install the base tools `curl`, `gcc`, `tar`, and `awk`. rpm-ostree systems such as Bazzite need a reboot after creating a new deployment. GPU SDKs and development headers are not installed automatically; the build step reports missing backend dependencies. Restart any running ctop process after installation. If a service launches a separate binary from a checkout, pass its directory with `--bindir`.
+If missing, the installer uses the detected OS package manager to install the base tools `curl`, `gcc`, `tar`, and `awk`. rpm-ostree systems such as Bazzite need a reboot after creating a new deployment. GPU SDKs and development headers are not installed automatically; the build step reports missing backend dependencies. Restart any running iristop process after installation. If a service launches a separate binary from a checkout, pass its directory with `--bindir`.
 
 ## Build
 
 From the project directory:
 
 ```bash
-./build-ctop.sh
+./build-iristop.sh
 ```
 
 Backends are selected automatically, or can be chosen explicitly:
 
 ```bash
-./build-ctop.sh --backend auto
-./build-ctop.sh --backend none  # build without GPU support
-./build-ctop.sh --backend nvidia
-./build-ctop.sh --backend vulkan
-./build-ctop.sh --backend both
+./build-iristop.sh --backend auto
+./build-iristop.sh --backend none  # build without GPU support
+./build-iristop.sh --backend nvidia
+./build-iristop.sh --backend vulkan
+./build-iristop.sh --backend both
 ```
 
 If the NVML header is outside standard paths, set `NVML_INCLUDE_DIR=/path/to/include` or `CUDA_ROOT=/path/to/cuda`.
 
-This creates the `ctop` executable in the project directory. The web dashboard's HTML, CSS, and JavaScript resources are embedded into the executable during this build.
+This creates the `iristop` executable in the project directory. The web dashboard's HTML, CSS, and JavaScript resources are embedded into the executable during this build.
 
 ## Run
 
 ```bash
-./ctop
+./iristop
 ```
 
 Useful options:
@@ -133,7 +133,7 @@ Useful options:
 --no-tui                  run only the web dashboard (requires -p)
 --localhost               restrict web access to 127.0.0.1 (requires -p)
 -t, --token TOKEN         require an access token for the dashboard and API
-                          (requires -p; CTOP_TOKEN is also accepted)
+                          (requires -p; IRISTOP_TOKEN is also accepted)
 --no-color                disable ANSI colors
 --debug-log FILE          append diagnostics to a file
 -a, --alternate-screen    restore the previous screen on exit
@@ -144,21 +144,21 @@ Useful options:
 ## Examples
 
 ```bash
-./ctop -i 1
-./ctop --no-color
-./ctop --alternate-screen
-./ctop -p 8079
-./ctop -p 8079 --localhost
-./ctop -p 8079 --token "$(openssl rand -hex 16)" --localhost
-./ctop --monitor 192.168.0.177:8079
-./ctop --no-tui --port 8079
+./iristop -i 1
+./iristop --no-color
+./iristop --alternate-screen
+./iristop -p 8079
+./iristop -p 8079 --localhost
+./iristop -p 8079 --token "$(openssl rand -hex 16)" --localhost
+./iristop --monitor 192.168.0.177:8079
+./iristop --no-tui --port 8079
 ```
 
 ## Web dashboard and API
 
 Use `-p 8079` to run the web dashboard alongside the existing terminal UI. Open `http://<server-address>:8079/` in a browser. When running with the TUI, the detected web monitor address (for example, `http://192.168.0.177:8079`) appears in the TUI's upper-right corner. With `--localhost`, it displays `http://127.0.0.1:8079`. Add `--no-tui` to run the web dashboard without the terminal UI. Use the camera icon in the dashboard header to copy a screenshot to the clipboard. If clipboard copying is unavailable, the image is saved as a file.
 
-Add another ctop address under `ADDITIONAL MONITORS` to register the same monitor in both the TUI and web dashboard. Monitors added from the TUI also appear in the web dashboard. A duplicate is identified only when host/address, port, and token all match; a different token is treated as a separate monitor. Prefixes (`A`, `B`, and so on) are assigned automatically. If a remote connection drops and is detected again, the web page reloads to update its connection state. TUI remote monitor metrics are included in the web API. Without `--token`, other network users can view them and change the monitor list, so set `--token` when exposing the server to a network. If enabled, sign in to the current dashboard first. The form's `TOKEN` authenticates the remote ctop and is separate from the dashboard token. In `GPU PROCESSES`, `GPU-MEM` is the process's GPU memory allocation, while `MEM` is that process's RSS as a percentage of the monitored host's total RAM. `SYSTEM` RAM usage is calculated for the whole host using `MemAvailable`, so it differs from `MEM` and will not equal the sum of per-process `MEM` values. Remote addresses must be reachable from the ctop server. TUI remote connections use HTTP only; do not send tokens over untrusted networks. Section order and collapse state are configured separately in the web browser and TUI.
+Add another iristop address under `ADDITIONAL MONITORS` to register the same monitor in both the TUI and web dashboard. Monitors added from the TUI also appear in the web dashboard. A duplicate is identified only when host/address, port, and token all match; a different token is treated as a separate monitor. Prefixes (`A`, `B`, and so on) are assigned automatically. If a remote connection drops and is detected again, the web page reloads to update its connection state. TUI remote monitor metrics are included in the web API. Without `--token`, other network users can view them and change the monitor list, so set `--token` when exposing the server to a network. If enabled, sign in to the current dashboard first. The form's `TOKEN` authenticates the remote iristop and is separate from the dashboard token. In `GPU PROCESSES`, `GPU-MEM` is the process's GPU memory allocation, while `MEM` is that process's RSS as a percentage of the monitored host's total RAM. `SYSTEM` RAM usage is calculated for the whole host using `MemAvailable`, so it differs from `MEM` and will not equal the sum of per-process `MEM` values. Remote addresses must be reachable from the iristop server. TUI remote connections use HTTP only; do not send tokens over untrusted networks. Section order and collapse state are configured separately in the web browser and TUI.
 
 Current metrics and graph history are also available as JSON:
 
@@ -203,7 +203,7 @@ Use `[ / ]` to move between sections; the currently selected section is marked w
 
 The right half of the `GPU & CPU` section shows a five-row grid of per-core CPU utilization. Columns are separated by vertical rules; each cell contains a single utilization percentage. A cell's CPU index is `X (column label) + Y (row label)`, with X labels along the top of the grid stepping by 5 cores and Y labels on the left running from `0` to `4` top to bottom. For example, column `05` row `2` is CPU 7. The numbers use the same gradient as the graphs and are colored by the **utilization value** (e.g. 10% green, 90% red). The grid shows only the columns needed for the actual core count and widens cells to fill any leftover space.
 
-The X label format defaults to the core count: decimal (`00, 05, 10, …`) for 99 cores or fewer, hexadecimal (`00, 05, 0A, …`) for 100 or more. Click the `[DEC]`/`[HEX]` button in the title or press `v` to override it manually. Remote monitor sections use the same grid and read the remote ctop `cpu.cores` API values. The web dashboard's GPU section shows the same grid, with each cell combining the CPU index and its utilization percentage (e.g. `2A 74%`) since there is more room. The `[DEC]`/`[HEX]` button switches the format and the choice is saved in the browser.
+The X label format defaults to the core count: decimal (`00, 05, 10, …`) for 99 cores or fewer, hexadecimal (`00, 05, 0A, …`) for 100 or more. Click the `[DEC]`/`[HEX]` button in the title or press `v` to override it manually. Remote monitor sections use the same grid and read the remote iristop `cpu.cores` API values. The web dashboard's GPU section shows the same grid, with each cell combining the CPU index and its utilization percentage (e.g. `2A 74%`) since there is more room. The `[DEC]`/`[HEX]` button switches the format and the choice is saved in the browser.
 
 ## Disk display
 
@@ -213,7 +213,7 @@ The disk information in the SYSTEM section uses this format:
 DISK(XX%) XXX.XGB/YYY.YGB R:<read rate> W:<write rate>
 ```
 
-`XXX.XGB` is the current used capacity and `YYY.YGB` is the total capacity. `R:` and `W:` display read and write throughput, respectively (for example, `W:271K`). The I/O graph shows combined read and write throughput for block devices, excluding partitions and `loop*`, `ram*`, and `zram*` devices. Its Y-axis is scaled to the maximum peak measured during the most recent 400 seconds rather than a 0–100% range. Capacity is normally measured for the root filesystem (`/`). If `/` is a virtual filesystem such as `composefs` or `overlay`, ctop selects the largest non-virtual filesystem visible in the current mount namespace (usually `/var` on Bazzite). Set `CTOP_DISK_PATH=/path` to select a filesystem explicitly. If no non-virtual filesystem is visible, capacity is reported as unavailable.
+`XXX.XGB` is the current used capacity and `YYY.YGB` is the total capacity. `R:` and `W:` display read and write throughput, respectively (for example, `W:271K`). The I/O graph shows combined read and write throughput for block devices, excluding partitions and `loop*`, `ram*`, and `zram*` devices. Its Y-axis is scaled to the maximum peak measured during the most recent 400 seconds rather than a 0–100% range. Capacity is normally measured for the root filesystem (`/`). If `/` is a virtual filesystem such as `composefs` or `overlay`, iristop selects the largest non-virtual filesystem visible in the current mount namespace (usually `/var` on Bazzite). Set `IRISTOP_DISK_PATH=/path` to select a filesystem explicitly. If no non-virtual filesystem is visible, capacity is reported as unavailable.
 
 ## Notes
 

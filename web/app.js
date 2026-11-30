@@ -6,8 +6,8 @@ const validNumber = (value) => value !== null && value !== undefined && value !=
 const number = (value, digits = 1) => validNumber(value) ? Number(value).toLocaleString(undefined, {maximumFractionDigits: digits, minimumFractionDigits: digits}) : "—";
 const gib = (bytes, digits = 1) => validNumber(bytes) ? `${number(Number(bytes) / 1073741824, digits)}GB` : "—";
 const percent = (value) => validNumber(value) ? `${number(value, 1)}%` : "—";
-const MONITORS_KEY = "ctop-monitors-v1";
-const DASHBOARD_ORDER_KEY = "ctop-dashboard-section-order-v1";
+const MONITORS_KEY = "iristop-monitors-v1";
+const DASHBOARD_ORDER_KEY = "iristop-dashboard-section-order-v1";
 function loadDashboardSectionOrder() {
   let stored;
   try { stored = JSON.parse(localStorage.getItem(DASHBOARD_ORDER_KEY) || "[]"); } catch (_) {}
@@ -263,7 +263,7 @@ let renderedSourceLayout = "";
 let cpuGridMode = "auto";
 let tokenRedeemed = false;
 try {
-  const savedCpuGridMode = localStorage.getItem("ctop-cpu-grid-mode");
+  const savedCpuGridMode = localStorage.getItem("iristop-cpu-grid-mode");
   if (savedCpuGridMode === "dec" || savedCpuGridMode === "hex") cpuGridMode = savedCpuGridMode;
 } catch (_) {}
 let pollTimer = null;
@@ -603,7 +603,7 @@ async function handleUnauthorized() {
   field.focus();
 }
 function readStoredToken() {
-  try { return localStorage.getItem("ctop-token") || ""; } catch (_) { return ""; }
+  try { return localStorage.getItem("iristop-token") || ""; } catch (_) { return ""; }
 }
 
 async function poll() {
@@ -750,7 +750,7 @@ dashboardRoot.addEventListener("click", (event) => {
   if (formatButton) {
     const current = cpuGridIsHex(Number(formatButton.dataset.coreCount) || 0);
     cpuGridMode = current ? "dec" : "hex";
-    try { localStorage.setItem("ctop-cpu-grid-mode", cpuGridMode); } catch (_) {}
+    try { localStorage.setItem("iristop-cpu-grid-mode", cpuGridMode); } catch (_) {}
     for (const source of sources) if (source.data) renderCpuGrid(source);
     return;
   }
@@ -772,17 +772,17 @@ $("sign-in-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const token = $("sign-in-token").value.trim();
   if (!token) return;
-  try { localStorage.setItem("ctop-token", token); } catch (_) {}
+  try { localStorage.setItem("iristop-token", token); } catch (_) {}
   window.location.href = `/login?token=${encodeURIComponent(token)}`;
 });
 
 let savedTheme = null;
-try { savedTheme = localStorage.getItem("ctop-theme"); } catch (_) {}
+try { savedTheme = localStorage.getItem("iristop-theme"); } catch (_) {}
 if (savedTheme) document.documentElement.dataset.theme = savedTheme;
 $("theme-toggle").addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = next;
-  try { localStorage.setItem("ctop-theme", next); } catch (_) {}
+  try { localStorage.setItem("iristop-theme", next); } catch (_) {}
 });
 
 let captureToastTimer = 0;
@@ -845,7 +845,7 @@ function downloadScreenshot(blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `ctop-dashboard-${new Date().toISOString().replace(/[:.]/g, "-")}.png`;
+  link.download = `iristop-dashboard-${new Date().toISOString().replace(/[:.]/g, "-")}.png`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }

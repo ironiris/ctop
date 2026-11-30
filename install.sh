@@ -1,15 +1,15 @@
 #!/bin/sh
 set -eu
 
-REPOSITORY=https://github.com/ironiris/ctop
+REPOSITORY=https://github.com/ironiris/iristop
 PREFIX=${PREFIX:-}
 PREFIX_EXPLICIT=0
 [ -n "$PREFIX" ] && PREFIX_EXPLICIT=1
-BINDIR=${CTOP_BINDIR:-}
+BINDIR=${IRISTOP_BINDIR:-}
 BINDIR_EXPLICIT=0
 [ -n "$BINDIR" ] && BINDIR_EXPLICIT=1
-BACKEND=${CTOP_BACKEND:-auto}
-SOURCE=${CTOP_SOURCE:-main}
+BACKEND=${IRISTOP_BACKEND:-auto}
+SOURCE=${IRISTOP_SOURCE:-main}
 DESTDIR=${DESTDIR:-}
 SUDO_AUTHENTICATED=0
 SUDO_AUTH_FAILED=0
@@ -22,17 +22,17 @@ Downloads a fresh source archive from the selected channel, builds it, and
 updates the installed executable. The default channel is the latest main commit.
 
 Options:
-  --prefix DIR       install as DIR/bin/ctop (default: existing /usr/bin/ctop, else /usr/local/bin)
-  --bindir DIR       install as DIR/ctop (for a custom service executable path)
+  --prefix DIR       install as DIR/bin/iristop (default: existing /usr/bin/iristop, else /usr/local/bin)
+  --bindir DIR       install as DIR/iristop (for a custom service executable path)
   --backend NAME     choose GPU backend (default: auto)
   --source CHANNEL   main or release (default: main)
   -h, --help         show this help
 
 Environment:
   PREFIX             same as --prefix
-  CTOP_BINDIR        same as --bindir
-  CTOP_BACKEND       same as --backend
-  CTOP_SOURCE        same as --source
+  IRISTOP_BINDIR        same as --bindir
+  IRISTOP_BACKEND       same as --backend
+  IRISTOP_SOURCE        same as --source
   DESTDIR            staging root for packaging
 EOF
 }
@@ -81,7 +81,7 @@ case $SOURCE in
 esac
 
 if [ -z "$PREFIX" ]; then
-    if [ -x /usr/bin/ctop ]; then PREFIX=/usr; else PREFIX=/usr/local; fi
+    if [ -x /usr/bin/iristop ]; then PREFIX=/usr; else PREFIX=/usr/local; fi
 fi
 
 run_privileged() {
@@ -138,40 +138,40 @@ ensure_base_tools() {
 
 ensure_base_tools
 
-TMP=$(mktemp -d "${TMPDIR:-/tmp}/ctop-install.XXXXXX")
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/iristop-install.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 
 if [ "$SOURCE" = main ]; then
-    echo "Downloading a fresh archive of the latest ctop main source."
+    echo "Downloading a fresh archive of the latest iristop main source."
     SOURCE_URL="$REPOSITORY/archive/refs/heads/main.tar.gz"
 else
-    printf 'Checking the latest ctop release...\n'
-    curl -fsSL "https://api.github.com/repos/ironiris/ctop/releases/latest" -o "$TMP/release.json"
+    printf 'Checking the latest iristop release...\n'
+    curl -fsSL "https://api.github.com/repos/ironiris/iristop/releases/latest" -o "$TMP/release.json"
     RELEASE=$(awk -F '"' '/"tag_name"[[:space:]]*:/ { print $4; exit }' "$TMP/release.json")
     case $RELEASE in
         v[0-9]*) ;;
         *) printf 'Could not determine a valid latest release tag: %s\n' "$RELEASE" >&2; exit 1 ;;
     esac
-    echo "Downloading ctop $RELEASE source."
+    echo "Downloading iristop $RELEASE source."
     SOURCE_URL="$REPOSITORY/archive/refs/tags/$RELEASE.tar.gz"
 fi
-curl -fsSL "$SOURCE_URL" -o "$TMP/ctop.tar.gz"
+curl -fsSL "$SOURCE_URL" -o "$TMP/iristop.tar.gz"
 mkdir "$TMP/source"
-tar -xzf "$TMP/ctop.tar.gz" -C "$TMP/source"
-BUILD_SCRIPT=$(find "$TMP/source" -type f -name build-ctop.sh -print -quit)
-[ -n "$BUILD_SCRIPT" ] || { echo "Could not find build-ctop.sh in the source archive." >&2; exit 1; }
+tar -xzf "$TMP/iristop.tar.gz" -C "$TMP/source"
+BUILD_SCRIPT=$(find "$TMP/source" -type f -name build-iristop.sh -print -quit)
+[ -n "$BUILD_SCRIPT" ] || { echo "Could not find build-iristop.sh in the source archive." >&2; exit 1; }
 ROOT=$(dirname -- "$BUILD_SCRIPT")
 
-"$ROOT/build-ctop.sh" --backend "$BACKEND"
-BINARY="$ROOT/ctop"
+"$ROOT/build-iristop.sh" --backend "$BACKEND"
+BINARY="$ROOT/iristop"
 if [ "$PREFIX_EXPLICIT" -eq 1 ] && [ "$BINDIR_EXPLICIT" -eq 1 ]; then
     echo "Choose either --prefix or --bindir, not both." >&2
     exit 2
 fi
 if [ -n "$BINDIR" ]; then
-    TARGET="$DESTDIR$BINDIR/ctop"
+    TARGET="$DESTDIR$BINDIR/iristop"
 else
-    TARGET="$DESTDIR$PREFIX/bin/ctop"
+    TARGET="$DESTDIR$PREFIX/bin/iristop"
 fi
 
 install_binary() {
@@ -202,7 +202,7 @@ if ! install_binary; then
     if [ "$BINDIR_EXPLICIT" -eq 0 ] && [ "$PREFIX_EXPLICIT" -eq 0 ] && [ "$PREFIX" = /usr ]; then
         echo "Cannot update /usr/bin; falling back to /usr/local/bin."
         PREFIX=/usr/local
-        TARGET="$DESTDIR$PREFIX/bin/ctop"
+        TARGET="$DESTDIR$PREFIX/bin/iristop"
         install_binary || { echo "Installation to $TARGET failed." >&2; exit 1; }
     else
         printf 'Cannot update %s; choose a writable --prefix or configure sudo.\n' "$TARGET" >&2
@@ -211,4 +211,4 @@ if ! install_binary; then
 fi
 
 printf 'Installed %s to %s\n' "$($BINARY --version)" "$TARGET"
-echo "Restart any running ctop process to use the updated executable."
+echo "Restart any running iristop process to use the updated executable."

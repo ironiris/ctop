@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>ctop · System Monitor</title>
+  <title>iristop · System Monitor</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="alternate icon" href="/favicon.ico">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/" aria-label="ctop home"><span class="brand-mark">C</span><span>ctop</span></a>
+    <a class="brand" href="/" aria-label="iristop home"><span class="brand-mark">I</span><span>iristop</span></a>
     <span class="top-divider"></span>
     <span class="page-name">System monitor</span>
     <span class="spacer"></span>
@@ -33,19 +33,19 @@
     <section class="section" aria-labelledby="monitor-heading">
       <div class="section-heading"><h2 id="monitor-heading">ADDITIONAL MONITORS</h2></div>
       <form id="monitor-form" class="monitor-form" autocomplete="off">
-        <label class="monitor-url-field">Metrics address<input id="monitor-url" name="ctop-monitor-address" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="192.168.0.177:8079"></label>
+        <label class="monitor-url-field">Metrics address<input id="monitor-url" name="iristop-monitor-address" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="192.168.0.177:8079"></label>
         <label class="monitor-token-field">Token<input id="monitor-token" type="password" autocomplete="new-password" placeholder="Optional"></label>
         <button class="monitor-add-button" type="submit">Add monitor</button>
       </form>
-      <p class="form-hint">Monitor settings are managed by ctop and shared with its TUI when enabled. The Token field authenticates the remote ctop; a dashboard <code>--token</code>, if configured, is separate. GPU prefixes are automatic.</p>
+      <p class="form-hint">Monitor settings are managed by iristop and shared with its TUI when enabled. The Token field authenticates the remote iristop; a dashboard <code>--token</code>, if configured, is separate. GPU prefixes are automatic.</p>
       <p id="monitor-form-message" class="monitor-form-message" hidden></p>
       <ul id="monitor-list" class="monitor-list"></ul>
     </section>
-    <footer>ctop <span id="version"></span><span class="footer-sep">·</span>System metrics refresh automatically</footer>
+    <footer>iristop <span id="version"></span><span class="footer-sep">·</span>System metrics refresh automatically</footer>
   </main>
   <div id="sign-in" class="sign-in" hidden>
     <form id="sign-in-form" class="sign-in-card" method="get" action="/login">
-      <h2>ctop</h2>
+      <h2>iristop</h2>
       <p>Access token required</p>
       <label for="sign-in-token">TOKEN</label>
       <input id="sign-in-token" name="token" type="password" autocomplete="current-password">

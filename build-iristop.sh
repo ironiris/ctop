@@ -12,9 +12,9 @@ VULKAN_LIBRARY_DIR=${VULKAN_LIBRARY_DIR:-}
 
 usage() {
     cat <<'EOF'
-Usage: ./build-ctop.sh [--backend auto|none|nvidia|vulkan|both] [--check] [-h|--help]
+Usage: ./build-iristop.sh [--backend auto|none|nvidia|vulkan|both] [--check] [-h|--help]
 
-Builds ctop with the web dashboard assets embedded.
+Builds iristop with the web dashboard assets embedded.
 
   --backend NAME   choose GPU backend; auto uses available backends or none
   --check          verify compiler and selected backend dependencies, then exit
@@ -53,7 +53,7 @@ if ! command -v gcc >/dev/null 2>&1; then
     exit 1
 fi
 
-TMP=$(mktemp -d "${TMPDIR:-/tmp}/ctop-build.XXXXXX")
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/iristop-build.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 
 try_nvml_include() {
@@ -201,34 +201,34 @@ emit_asset() {
 }
 
 {
-    printf '#ifndef CTOP_WEB_ASSETS_H\n#define CTOP_WEB_ASSETS_H\n\n'
-    emit_asset CTOP_WEB_INDEX "$ROOT/web/index.html"
-    emit_asset CTOP_WEB_CSS "$ROOT/web/style.css"
-    emit_asset CTOP_WEB_JS "$ROOT/web/app.js"
-    emit_asset CTOP_WEB_HTML2CANVAS "$ROOT/web/html2canvas.min.js"
-    emit_asset CTOP_WEB_FAVICON "$ROOT/web/favicon.svg"
+    printf '#ifndef IRISTOP_WEB_ASSETS_H\n#define IRISTOP_WEB_ASSETS_H\n\n'
+    emit_asset IRISTOP_WEB_INDEX "$ROOT/web/index.html"
+    emit_asset IRISTOP_WEB_CSS "$ROOT/web/style.css"
+    emit_asset IRISTOP_WEB_JS "$ROOT/web/app.js"
+    emit_asset IRISTOP_WEB_HTML2CANVAS "$ROOT/web/html2canvas.min.js"
+    emit_asset IRISTOP_WEB_FAVICON "$ROOT/web/favicon.svg"
     printf '#endif\n'
 } > "$TMP/web_assets.h"
 
 set -- -O2 -std=c11 -Wall -Wextra -Wno-unused-parameter -I"$TMP"
 case $SELECTED_BACKEND in
-    nvidia|both) set -- "$@" -DCTOP_ENABLE_NVML=1 -I"$NVML_INCLUDE_DIR" ;;
+    nvidia|both) set -- "$@" -DIRISTOP_ENABLE_NVML=1 -I"$NVML_INCLUDE_DIR" ;;
 esac
 case $SELECTED_BACKEND in
-    vulkan|both) set -- "$@" -DCTOP_ENABLE_VULKAN=1 -I"$VULKAN_INCLUDE_DIR" ;;
+    vulkan|both) set -- "$@" -DIRISTOP_ENABLE_VULKAN=1 -I"$VULKAN_INCLUDE_DIR" ;;
 esac
 
 printf 'building GPU backend: %s\n' "$SELECTED_BACKEND"
 case $SELECTED_BACKEND in
     vulkan|both)
         if [ -n "$VULKAN_LIBRARY_DIR" ]; then
-            gcc "$@" "$ROOT/ctop.c" -ldl -lm -L"$VULKAN_LIBRARY_DIR" -lvulkan -o "$ROOT/ctop"
+            gcc "$@" "$ROOT/iristop.c" -ldl -lm -L"$VULKAN_LIBRARY_DIR" -lvulkan -o "$ROOT/iristop"
         else
-            gcc "$@" "$ROOT/ctop.c" -ldl -lm -lvulkan -o "$ROOT/ctop"
+            gcc "$@" "$ROOT/iristop.c" -ldl -lm -lvulkan -o "$ROOT/iristop"
         fi
         ;;
     nvidia|none)
-        gcc "$@" "$ROOT/ctop.c" -ldl -lm -o "$ROOT/ctop"
+        gcc "$@" "$ROOT/iristop.c" -ldl -lm -o "$ROOT/iristop"
         ;;
 esac
-printf 'built %s\n' "$ROOT/ctop"
+printf 'built %s\n' "$ROOT/iristop"

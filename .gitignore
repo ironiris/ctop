@@ -1,5 +1,5 @@
 # Build artifacts
-ctop
+iristop
 *.o
 *.obj
 *.out

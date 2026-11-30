@@ -1,4 +1,4 @@
-# ctop
+# iristop
 
 AMD/NVIDIA GPU, 시스템 메모리, 프로세스, 네트워크 및 디스크 I/O를 터미널에서 확인하는 가벼운 모니터링 도구입니다.
 
@@ -6,9 +6,9 @@ C11 기반 단일 C 프로그램이며 curses 라이브러리를 사용하지 �
 
 [English README](README.en.md)
 
-![ctop 터미널 화면](docs/images/ctop-v0.5.0.png)
+![iristop 터미널 화면](docs/images/iristop-v0.5.0.png)
 
-![ctop 웹 대시보드](docs/images/ctop_web.png)
+![iristop 웹 대시보드](docs/images/iristop_web.png)
 
 ## 주요 기능
 
@@ -35,15 +35,15 @@ C11 기반 단일 C 프로그램이며 curses 라이브러리를 사용하지 �
 - Vulkan 백엔드에는 Vulkan 헤더와 loader 개발 라이브러리
 - 기본 glibc, `libdl`, `libm`
 
-네트워크 모니터링은 기본적으로 Linux sysfs의 가상 인터페이스(브리지, tap, veth 등), loopback과 링크가 내려간 인터페이스를 제외합니다. 상태를 읽을 수 없거나 속도만 알 수 없는 인터페이스는 유지합니다. 가상 인터페이스도 보려면 `CTOP_INCLUDE_VIRTUAL_NET=1 ctop`으로 실행하세요. 이 필터는 네트워크 합계·그래프·웹 API에도 적용됩니다. 컨테이너처럼 물리 인터페이스가 보이지 않는 환경에서는 이 옵션이 필요할 수 있습니다.
+네트워크 모니터링은 기본적으로 Linux sysfs의 가상 인터페이스(브리지, tap, veth 등), loopback과 링크가 내려간 인터페이스를 제외합니다. 상태를 읽을 수 없거나 속도만 알 수 없는 인터페이스는 유지합니다. 가상 인터페이스도 보려면 `IRISTOP_INCLUDE_VIRTUAL_NET=1 iristop`으로 실행하세요. 이 필터는 네트워크 합계·그래프·웹 API에도 적용됩니다. 컨테이너처럼 물리 인터페이스가 보이지 않는 환경에서는 이 옵션이 필요할 수 있습니다.
 
 기본 `auto` 빌드는 설치된 개발 파일에 따라 NVIDIA, Vulkan 또는 두 백엔드를 선택하며, GPU 개발 파일이 없으면 GPU 지원 없이 빌드합니다. `--backend none|nvidia|vulkan|both`로 직접 선택할 수도 있습니다. GPU가 없거나 초기화에 실패해도 CPU·메모리·디스크·네트워크 모니터링은 사용할 수 있습니다. 헤더 경로는 `NVML_INCLUDE_DIR`/`CUDA_ROOT`, `VULKAN_INCLUDE_DIR`로 지정할 수 있으며, Vulkan loader 경로는 `VULKAN_LIBRARY_DIR`로 지정할 수 있습니다.
 
 의존성만 확인하려면:
 
 ```bash
-./build-ctop.sh --check
-./build-ctop.sh --check --backend both
+./build-iristop.sh --check
+./build-iristop.sh --check --backend both
 ```
 
 ### 실행 시
@@ -87,52 +87,52 @@ find /usr/local -name nvml.h 2>/dev/null
 
 ## 설치
 
-다음 명령은 매번 GitHub `main`의 최신 소스를 새로 다운로드해 빌드하고 설치합니다. 기존 `/usr/bin/ctop`가 있으면 그 위치를 갱신하고, 없으면 `/usr/local/bin/ctop`에 설치합니다. 권한이 필요한 경우 sudo를 요청하며, `/usr`가 읽기 전용이면 `/usr/local/bin`으로 대체합니다.
+다음 명령은 매번 GitHub `main`의 최신 소스를 새로 다운로드해 빌드하고 설치합니다. 기존 `/usr/bin/iristop`가 있으면 그 위치를 갱신하고, 없으면 `/usr/local/bin/iristop`에 설치합니다. 권한이 필요한 경우 sudo를 요청하며, `/usr`가 읽기 전용이면 `/usr/local/bin`으로 대체합니다.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ironiris/ctop/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ironiris/iristop/main/install.sh | sh
 ```
 
-`/usr/bin/ctop`에 설치하려면 `--prefix /usr`를 지정합니다.
+`/usr/bin/iristop`에 설치하려면 `--prefix /usr`를 지정합니다.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ironiris/ctop/main/install.sh | sh -s -- --prefix /usr
+curl -fsSL https://raw.githubusercontent.com/ironiris/iristop/main/install.sh | sh -s -- --prefix /usr
 ```
 
-서비스가 `~/ctop/ctop`처럼 별도 실행 파일을 사용한다면 해당 디렉터리를 지정합니다.
+서비스가 `~/iristop/iristop`처럼 별도 실행 파일을 사용한다면 해당 디렉터리를 지정합니다.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ironiris/ctop/main/install.sh | sh -s -- --bindir "$HOME/ctop"
+curl -fsSL https://raw.githubusercontent.com/ironiris/iristop/main/install.sh | sh -s -- --bindir "$HOME/iristop"
 ```
 
-설치 스크립트는 기본 도구(`curl`, `gcc`, `tar`, `awk`)가 없으면 감지한 OS 패키지 매니저로 설치합니다. Bazzite 등 rpm-ostree 시스템은 새 배포를 만든 뒤 재부팅이 필요합니다. GPU SDK와 개발 헤더는 자동 설치하지 않으며, 누락된 백엔드 의존성은 빌드 단계에서 안내합니다. 실행 중인 ctop 프로세스는 설치 후 재시작해야 업데이트됩니다. 서비스가 저장소 안의 별도 실행 파일을 직접 가리키는 경우 `--bindir`로 해당 경로를 지정하세요.
+설치 스크립트는 기본 도구(`curl`, `gcc`, `tar`, `awk`)가 없으면 감지한 OS 패키지 매니저로 설치합니다. Bazzite 등 rpm-ostree 시스템은 새 배포를 만든 뒤 재부팅이 필요합니다. GPU SDK와 개발 헤더는 자동 설치하지 않으며, 누락된 백엔드 의존성은 빌드 단계에서 안내합니다. 실행 중인 iristop 프로세스는 설치 후 재시작해야 업데이트됩니다. 서비스가 저장소 안의 별도 실행 파일을 직접 가리키는 경우 `--bindir`로 해당 경로를 지정하세요.
 
 ## 직접 컴파일
 
 프로젝트 디렉터리에서 실행합니다.
 
 ```bash
-./build-ctop.sh
+./build-iristop.sh
 ```
 
 백엔드는 자동 선택됩니다. 필요하면 직접 지정할 수 있습니다.
 
 ```bash
-./build-ctop.sh --backend auto
-./build-ctop.sh --backend none  # GPU 지원 없이 빌드
-./build-ctop.sh --backend nvidia
-./build-ctop.sh --backend vulkan
-./build-ctop.sh --backend both
+./build-iristop.sh --backend auto
+./build-iristop.sh --backend none  # GPU 지원 없이 빌드
+./build-iristop.sh --backend nvidia
+./build-iristop.sh --backend vulkan
+./build-iristop.sh --backend both
 ```
 
 NVML 헤더가 기본 경로에 없다면 `NVML_INCLUDE_DIR=/path/to/include` 또는 `CUDA_ROOT=/path/to/cuda`를 지정합니다.
 
-정상적으로 완료되면 프로젝트 디렉터리에 `ctop` 실행 파일이 생성됩니다. 웹 대시보드의 HTML/CSS/JS 리소스도 이때 실행 파일에 포함됩니다.
+정상적으로 완료되면 프로젝트 디렉터리에 `iristop` 실행 파일이 생성됩니다. 웹 대시보드의 HTML/CSS/JS 리소스도 이때 실행 파일에 포함됩니다.
 
 ## 실행
 
 ```bash
-./ctop
+./iristop
 ```
 
 주요 옵션:
@@ -143,7 +143,7 @@ NVML 헤더가 기본 경로에 없다면 `NVML_INCLUDE_DIR=/path/to/include` �
 --monitor ADDRESS         TUI와 웹에서 공유할 원격 HTTP 모니터 추가(반복 가능)
 --no-tui                  TUI 없이 웹 대시보드만 실행(-p 필요)
 --localhost               웹 접속을 127.0.0.1로 제한(-p 필요)
--t, --token TOKEN         웹 대시보드와 API에 접근 토큰 요구(-p 필요, CTOP_TOKEN 환경변수도 가능)
+-t, --token TOKEN         웹 대시보드와 API에 접근 토큰 요구(-p 필요, IRISTOP_TOKEN 환경변수도 가능)
 --no-color                ANSI 색상 끄기
 --debug-log FILE          디버그 로그 파일
 -a, --alternate-screen    종료 시 기존 화면 복원
@@ -154,21 +154,21 @@ NVML 헤더가 기본 경로에 없다면 `NVML_INCLUDE_DIR=/path/to/include` �
 예시:
 
 ```bash
-./ctop -i 1
-./ctop --no-color
-./ctop --alternate-screen
-./ctop -p 8079
-./ctop -p 8079 --localhost
-./ctop -p 8079 --token "$(openssl rand -hex 16)" --localhost
-./ctop --monitor 192.168.0.177:8079
-./ctop --no-tui --port 8079
+./iristop -i 1
+./iristop --no-color
+./iristop --alternate-screen
+./iristop -p 8079
+./iristop -p 8079 --localhost
+./iristop -p 8079 --token "$(openssl rand -hex 16)" --localhost
+./iristop --monitor 192.168.0.177:8079
+./iristop --no-tui --port 8079
 ```
 
 ## 웹 대시보드와 API
 
 `-p 8079`를 지정하면 기존 터미널 화면과 웹 대시보드를 함께 실행합니다. 브라우저에서 `http://<서버 주소>:8079/`를 여세요. TUI 병행 모드에서는 감지된 웹 모니터 주소(예: `http://192.168.0.177:8079`)가 TUI 오른쪽 위에 표시됩니다. `--localhost` 지정 시 `http://127.0.0.1:8079`로 표시됩니다. TUI 없이 웹 대시보드만 실행하려면 `--no-tui`를 추가합니다. 대시보드 헤더의 카메라 아이콘으로 스크린샷을 클립보드에 복사할 수 있습니다. 클립보드 복사가 지원되지 않으면 이미지 파일로 저장합니다.
 
-대시보드 하단 `ADDITIONAL MONITORS`에서 다른 ctop 주소를 추가하면 같은 모니터가 TUI와 웹 양쪽에 등록됩니다. 반대로 TUI에서 추가한 모니터도 웹에 표시됩니다. 주소/호스트, 포트, 토큰이 모두 같을 때만 중복으로 처리하며, 토큰이 다르면 별도 모니터입니다. 접두어(`A`, `B` 등)는 자동 할당됩니다. 원격 연결이 끊겼다가 복구되면 웹 페이지를 새로고침해 연결 상태를 갱신합니다. TUI 원격 모니터 데이터도 웹 API에 포함됩니다. `--token` 없이 실행하면 네트워크의 다른 사용자도 데이터를 보고 모니터 목록을 변경할 수 있으므로, 외부 네트워크에 노출할 때는 `--token`을 설정하세요. 이 옵션을 설정했다면 먼저 현재 웹 대시보드에 로그인해야 합니다. 웹 폼의 `TOKEN`은 연결 대상 ctop 서버용이며 대시보드 토큰과 별개입니다. `GPU PROCESSES`의 `GPU-MEM`은 프로세스의 GPU 메모리이고, `MEM`은 모니터링 대상 호스트 전체 RAM 대비 해당 프로세스의 RSS 비율입니다. `SYSTEM`의 RAM 사용량은 시스템 전체를 `MemAvailable` 기준으로 계산하므로 `MEM`과 다르며, 프로세스별 `MEM`을 합해도 `SYSTEM` 값과 일치하지 않습니다. 원격 주소는 ctop 서버에서 접근 가능해야 하며, TUI와 웹은 같은 연결 설정을 사용합니다. TUI 원격 연결은 HTTP만 지원하므로 신뢰할 수 없는 네트워크에서는 토큰을 보내지 마세요. 각 섹션 순서와 접힘 상태는 웹 브라우저와 TUI에서 별도로 설정됩니다.
+대시보드 하단 `ADDITIONAL MONITORS`에서 다른 iristop 주소를 추가하면 같은 모니터가 TUI와 웹 양쪽에 등록됩니다. 반대로 TUI에서 추가한 모니터도 웹에 표시됩니다. 주소/호스트, 포트, 토큰이 모두 같을 때만 중복으로 처리하며, 토큰이 다르면 별도 모니터입니다. 접두어(`A`, `B` 등)는 자동 할당됩니다. 원격 연결이 끊겼다가 복구되면 웹 페이지를 새로고침해 연결 상태를 갱신합니다. TUI 원격 모니터 데이터도 웹 API에 포함됩니다. `--token` 없이 실행하면 네트워크의 다른 사용자도 데이터를 보고 모니터 목록을 변경할 수 있으므로, 외부 네트워크에 노출할 때는 `--token`을 설정하세요. 이 옵션을 설정했다면 먼저 현재 웹 대시보드에 로그인해야 합니다. 웹 폼의 `TOKEN`은 연결 대상 iristop 서버용이며 대시보드 토큰과 별개입니다. `GPU PROCESSES`의 `GPU-MEM`은 프로세스의 GPU 메모리이고, `MEM`은 모니터링 대상 호스트 전체 RAM 대비 해당 프로세스의 RSS 비율입니다. `SYSTEM`의 RAM 사용량은 시스템 전체를 `MemAvailable` 기준으로 계산하므로 `MEM`과 다르며, 프로세스별 `MEM`을 합해도 `SYSTEM` 값과 일치하지 않습니다. 원격 주소는 iristop 서버에서 접근 가능해야 하며, TUI와 웹은 같은 연결 설정을 사용합니다. TUI 원격 연결은 HTTP만 지원하므로 신뢰할 수 없는 네트워크에서는 토큰을 보내지 마세요. 각 섹션 순서와 접힘 상태는 웹 브라우저와 TUI에서 별도로 설정됩니다.
 
 현재 상태와 그래프 히스토리는 JSON API로도 조회할 수 있습니다.
 
@@ -213,7 +213,7 @@ k / K                     선택한 로컬 프로세스 종료 확인
 
 `GPU & CPU` 섹션의 오른쪽 영역에는 CPU 코어별 사용률이 5줄 표로 표시됩니다. 세로 구획선으로 열을 구분하며, 각 칸의 값은 해당 CPU 코어의 사용률(%)입니다. 칸의 CPU 인덱스는 `X(열 라벨) + Y(행 라벨)`로 계산합니다. X 라벨은 표 상단에 5코어 간격으로 표시되고, Y 라벨은 왼쪽에 위에서부터 `0, 1, 2, 3, 4`로 표시됩니다. 예를 들어 X가 `05`인 열의 `2`행은 CPU 7번입니다. 숫자 색상은 그래프와 동일한 그라디언트를 사용해 **사용률 값**에 따라 변합니다(예: 10%는 초록, 90%는 빨강). 표는 실제 코어 수에 필요한 열만 표시하고, 남은 폭은 셀 너비를 넓혀 채웁니다.
 
-X 라벨 표기는 기본적으로 코어 수에 따라 결정됩니다. 코어가 99개 이하면 10진수(`00, 05, 10, …`), 100개 이상이면 16진수(`00, 05, 0A, …`)를 사용합니다. 제목에 있는 `[DEC]`/`[HEX]` 버튼을 클릭하거나 `v` 키를 누르면 수동으로 전환할 수 있습니다. 원격 모니터의 섹션도 동일하게 표시되며, 원격 ctop의 `cpu.cores` API 값을 사용합니다. 웹 대시보드의 GPU 섹션에도 같은 표가 표시되며, 화면이 넓은 만큼 각 칸에 CPU 인덱스와 사용률 `%`를 함께 표시합니다(예: `2A 74%`). 제목의 `[DEC]`/`[HEX]` 버튼으로 표기를 전환할 수 있고 선택은 브라우저에 저장됩니다.
+X 라벨 표기는 기본적으로 코어 수에 따라 결정됩니다. 코어가 99개 이하면 10진수(`00, 05, 10, …`), 100개 이상이면 16진수(`00, 05, 0A, …`)를 사용합니다. 제목에 있는 `[DEC]`/`[HEX]` 버튼을 클릭하거나 `v` 키를 누르면 수동으로 전환할 수 있습니다. 원격 모니터의 섹션도 동일하게 표시되며, 원격 iristop의 `cpu.cores` API 값을 사용합니다. 웹 대시보드의 GPU 섹션에도 같은 표가 표시되며, 화면이 넓은 만큼 각 칸에 CPU 인덱스와 사용률 `%`를 함께 표시합니다(예: `2A 74%`). 제목의 `[DEC]`/`[HEX]` 버튼으로 표기를 전환할 수 있고 선택은 브라우저에 저장됩니다.
 
 ## 디스크 표시 방식
 
@@ -223,7 +223,7 @@ SYSTEM 섹션의 디스크 정보는 다음 형식으로 표시합니다.
 DISK(XX%) XXX.XGB/YYY.YGB R:읽기값 W:쓰기값
 ```
 
-`XXX.XGB`는 현재 사용량, `YYY.YGB`는 전체 용량입니다. `R:`과 `W:`에는 각각 읽기 및 쓰기 처리량이 표시됩니다(예: `W:271K`). I/O 그래프는 파티션과 `loop*`, `ram*`, `zram*` 장치를 제외한 블록 장치들의 읽기/쓰기 처리량 합계를 표시합니다. Y축 최고값은 최근 400초 동안 측정된 최대 피크로 자동 설정되며, 0~100% 기준이 아닙니다. 용량은 기본적으로 루트 파일시스템(`/`) 기준입니다. `/`가 `composefs`, `overlay` 등 가상 파일시스템이면 현재 mount 목록에서 가상 파일시스템을 제외하고 가장 큰 실제 파일시스템을 선택합니다(Bazzite에서는 보통 `/var`). 사용할 경로를 직접 지정하려면 `CTOP_DISK_PATH=/경로`를 설정하세요. 가상 root 외에 읽을 수 있는 실제 파일시스템이 없으면 용량은 `N/A`로 표시됩니다.
+`XXX.XGB`는 현재 사용량, `YYY.YGB`는 전체 용량입니다. `R:`과 `W:`에는 각각 읽기 및 쓰기 처리량이 표시됩니다(예: `W:271K`). I/O 그래프는 파티션과 `loop*`, `ram*`, `zram*` 장치를 제외한 블록 장치들의 읽기/쓰기 처리량 합계를 표시합니다. Y축 최고값은 최근 400초 동안 측정된 최대 피크로 자동 설정되며, 0~100% 기준이 아닙니다. 용량은 기본적으로 루트 파일시스템(`/`) 기준입니다. `/`가 `composefs`, `overlay` 등 가상 파일시스템이면 현재 mount 목록에서 가상 파일시스템을 제외하고 가장 큰 실제 파일시스템을 선택합니다(Bazzite에서는 보통 `/var`). 사용할 경로를 직접 지정하려면 `IRISTOP_DISK_PATH=/경로`를 설정하세요. 가상 root 외에 읽을 수 있는 실제 파일시스템이 없으면 용량은 `N/A`로 표시됩니다.
 
 ## 네트워크 표시 방식
 
