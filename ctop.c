@@ -2468,7 +2468,10 @@ static void compress_history(
 
 static const char *ansi_for_attr(unsigned char attr) {
     switch (attr) {
-        case ATTR_DIM: return "\033[2m";
+        /* Terminals that do not implement faint keep the previous colour, so
+           the dim attribute also has to ask for the default foreground;
+           otherwise dim text that follows a coloured cell inherits it. */
+        case ATTR_DIM: return "\033[2;39m";
         case ATTR_CYAN: return "\033[36m";
         case ATTR_CYAN_BOLD: return "\033[1;36m";
         case ATTR_GREEN: return "\033[32m";
@@ -2916,14 +2919,14 @@ static void draw_cpu_core_grid(Screen *screen, int top, int left, int width,
         int cell_left = left + label_width + x * cell_width;
         char x_label[8];
         snprintf(x_label, sizeof(x_label), hex ? "%02X" : "%02d", x * CPU_GRID_STEP);
-        screen_putf(screen, label_row, cell_left, cell_width - 1, "%*s",
-                    cell_width - 1, x_label);
+        screen_putf_attr(screen, label_row, cell_left, cell_width - 1, ATTR_DIM,
+                         "%*s", cell_width - 1, x_label);
     }
 
     for (int y = 0; y < GRAPH_ROWS; y++) {
         int row = top + 2 + y;
-        screen_putf(screen, row, left, 1, "%d", y);
-        screen_overlay(screen, row, left + 1, "\xE2\x94\x82", ATTR_DIM);
+        screen_putf_attr(screen, row, left, 1, ATTR_DIM, "%d", y);
+        screen_overlay(screen, row, left + 1, "|", ATTR_DIM);
         for (int x = 0; x < columns; x++) {
             int cpu_index = x * CPU_GRID_STEP + y;
             int cell_left = left + label_width + x * cell_width;
@@ -2936,7 +2939,7 @@ static void draw_cpu_core_grid(Screen *screen, int top, int left, int width,
                                  cell_width - 1, usage);
             }
             screen_overlay(screen, row, cell_left + cell_width - 1,
-                           "\xE2\x94\x82", ATTR_DIM);
+                           "|", ATTR_DIM);
         }
     }
     if (button_left > 0 && button_left + 4 <= screen->cols)
